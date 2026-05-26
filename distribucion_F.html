@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distribución F de Snedecor</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --panel: #111827;
+    --accent: #f59e0b;
+    --accent2: #10b981;
+    --accent3: #6366f1;
+    --red: #ef4444;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: #1e293b;
+    --card: #1a2235;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* STAGE */
+  #stage {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 1200px;
+  }
+
+  .slide {
+    position: absolute;
+    width: 90vw;
+    max-width: 1100px;
+    min-height: 80vh;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 56px 64px;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    box-shadow: 0 0 80px rgba(245,158,11,0.07), 0 40px 80px rgba(0,0,0,0.6);
+    transform-origin: center center;
+    will-change: transform, opacity;
+  }
+
+  .slide.active {
+    display: flex;
+  }
+
+  /* ANIMATIONS */
+  @keyframes zoomIn {
+    from { opacity: 0; transform: scale(0.72) translateZ(-200px); filter: blur(8px); }
+    to   { opacity: 1; transform: scale(1)   translateZ(0px);    filter: blur(0px); }
+  }
+  @keyframes zoomOut {
+    from { opacity: 1; transform: scale(1) translateZ(0px);    filter: blur(0px); }
+    to   { opacity: 0; transform: scale(1.2) translateZ(100px); filter: blur(6px); }
+  }
+  @keyframes branchIn {
+    from { opacity: 0; transform: scale(0.6) rotate(-3deg) translateY(60px); }
+    to   { opacity: 1; transform: scale(1)   rotate(0deg)  translateY(0px); }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(32px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .slide.enter { animation: zoomIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .slide.leave { animation: zoomOut 0.4s ease-in forwards; }
+  .slide.branch { animation: branchIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+  .stagger > * { opacity: 0; animation: fadeUp 0.5s ease forwards; }
+  .stagger > *:nth-child(1) { animation-delay: 0.1s; }
+  .stagger > *:nth-child(2) { animation-delay: 0.25s; }
+  .stagger > *:nth-child(3) { animation-delay: 0.4s; }
+  .stagger > *:nth-child(4) { animation-delay: 0.55s; }
+  .stagger > *:nth-child(5) { animation-delay: 0.7s; }
+  .stagger > *:nth-child(6) { animation-delay: 0.85s; }
+  .stagger > *:nth-child(7) { animation-delay: 1s; }
+
+  /* TYPOGRAPHY */
+  .tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .tag::before { content:''; display:inline-block; width:32px; height:2px; background:var(--accent); }
+
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.4rem, 5vw, 4rem);
+    font-weight: 900;
+    line-height: 1.05;
+    color: var(--text);
+    margin-bottom: 24px;
+  }
+
+  h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.6rem, 3.5vw, 2.6rem);
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 20px;
+  }
+
+  h3 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1rem;
+    color: var(--accent2);
+    margin-bottom: 12px;
+    letter-spacing: 1px;
+  }
+
+  p {
+    font-size: 1.05rem;
+    line-height: 1.75;
+    color: var(--muted);
+    max-width: 720px;
+    margin-bottom: 16px;
+  }
+
+  .highlight { color: var(--accent); font-weight: 600; }
+  .green     { color: var(--accent2); font-weight: 600; }
+  .purple    { color: var(--accent3); font-weight: 600; }
+  .red-text  { color: var(--red); font-weight: 600; }
+
+  /* GRID LAYOUTS */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+
+  /* CARDS */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+  }
+  .card.gold  { border-color: rgba(245,158,11,0.4); }
+  .card.green { border-color: rgba(16,185,129,0.4); }
+  .card.red   { border-color: rgba(239,68,68,0.4); }
+  .card.blue  { border-color: rgba(99,102,241,0.4); }
+
+  /* FORMULA BOX */
+  .formula-box {
+    background: #0d1117;
+    border: 1px solid rgba(245,158,11,0.3);
+    border-left: 4px solid var(--accent);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin: 20px 0;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1.1rem;
+    color: var(--text);
+    position: relative;
+  }
+  .formula-box .label {
+    position: absolute;
+    top: -12px; left: 20px;
+    background: var(--accent);
+    color: #000;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    padding: 3px 10px;
+    border-radius: 6px;
+  }
+  .formula-big {
+    font-size: 1.6rem;
+    text-align: center;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin: 12px 0;
+  }
+
+  /* STEP BOXES */
+  .steps { display: flex; flex-direction: column; gap: 14px; }
+  .step {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+    padding: 18px 22px;
+    background: var(--card);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .step-num {
+    min-width: 36px; height: 36px;
+    background: var(--accent);
+    color: #000;
+    border-radius: 50%;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 700;
+    font-size: 0.9rem;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .step-body h4 { font-size: 0.95rem; color: var(--text); margin-bottom: 4px; font-weight: 600; }
+  .step-body p  { font-size: 0.88rem; margin-bottom: 0; }
+
+  /* DATA TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th {
+    background: rgba(245,158,11,0.15);
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 1px;
+    padding: 12px 16px;
+    text-align: center;
+    border-bottom: 2px solid rgba(245,158,11,0.3);
+  }
+  td {
+    padding: 10px 16px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  tr:hover td { background: rgba(255,255,255,0.03); color: var(--text); }
+  .td-bold { color: var(--text) !important; font-weight: 600; }
+  .td-accent { color: var(--accent) !important; font-weight: 700; }
+  .td-green { color: var(--accent2) !important; font-weight: 700; }
+  .td-red   { color: var(--red) !important; font-weight: 700; }
+
+  /* MINI CHART */
+  .chart-wrap { position: relative; margin: 20px 0; }
+  canvas { width: 100% !important; max-height: 200px; }
+
+  /* VERDICT BOX */
+  .verdict {
+    padding: 20px 28px;
+    border-radius: 14px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.95rem;
+    margin-top: 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .verdict.reject { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.4); }
+  .verdict.fail   { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.4); }
+  .verdict-icon { font-size: 2rem; }
+
+  /* NAVIGATION */
+  #nav {
+    position: fixed;
+    bottom: 36px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    z-index: 100;
+  }
+
+  .nav-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 14px 28px;
+    border-radius: 50px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.85rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .nav-btn:hover { background: var(--accent); color: #000; border-color: var(--accent); transform: scale(1.04); }
+  .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .nav-btn:disabled:hover { background: var(--card); color: var(--text); border-color: var(--border); transform: none; }
+
+  #slide-counter {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  /* PROGRESS */
+  #progress {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: var(--accent);
+    transition: width 0.4s ease;
+    z-index: 200;
+    box-shadow: 0 0 12px var(--accent);
+  }
+
+  /* SLIDE LABELS */
+  #slide-label {
+    position: fixed;
+    top: 28px; right: 36px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  /* BRANCH INDICATOR */
+  .branch-indicator {
+    position: absolute;
+    top: 28px; right: 32px;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.4); }
+    50%       { box-shadow: 0 0 0 10px rgba(245,158,11,0); }
+  }
+
+  /* CONNECTOR LINES (decoration) */
+  .connector {
+    display: flex;
+    align-items: center;
+    margin: 16px 0;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .connector::before, .connector::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+  }
+
+  /* SVG CURVE */
+  .curve-bg {
+    position: absolute;
+    inset: 0;
+    border-radius: 24px;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0.04;
+  }
+
+  /* SLIDE 1 special */
+  #s1 { background: linear-gradient(135deg, #0a0e1a 0%, #111827 100%); }
+  #s1 .big-f {
+    font-family: 'Playfair Display', serif;
+    font-size: 180px;
+    font-weight: 900;
+    position: absolute;
+    right: 60px; top: 50%;
+    transform: translateY(-50%);
+    opacity: 0.05;
+    color: var(--accent);
+    pointer-events: none;
+    line-height: 1;
+  }
+
+  /* ICON BADGES */
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(245,158,11,0.12);
+    border: 1px solid rgba(245,158,11,0.3);
+    color: var(--accent);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 1px;
+    margin-right: 8px; margin-bottom: 8px;
+  }
+
+  /* FRACTION */
+  .frac {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 6px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .frac span { padding: 1px 4px; }
+  .frac .num { border-bottom: 2px solid var(--accent); }
+
+  /* COMPARISON HIGHLIGHT */
+  .comparison {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin: 20px 0;
+  }
+  .cmp-box {
+    flex: 1;
+    padding: 20px;
+    border-radius: 12px;
+    text-align: center;
+  }
+  .cmp-vs {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  /* KEYPOINT */
+  .keypoint {
+    border-left: 3px solid var(--accent2);
+    padding: 12px 18px;
+    background: rgba(16,185,129,0.06);
+    border-radius: 0 10px 10px 0;
+    margin: 12px 0;
+    font-size: 0.92rem;
+    color: var(--text);
+  }
+
+  .small { font-size: 0.82rem; }
+
+  /* SCROLL if needed */
+  .slide-content { overflow-y: auto; max-height: 72vh; padding-right: 4px; }
+  .slide-content::-webkit-scrollbar { width: 4px; }
+  .slide-content::-webkit-scrollbar-track { background: transparent; }
+  .slide-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+<div id="slide-label">Distribución F</div>
+<div id="stage">
+
+  <!-- ========== SLIDE 1: EL PROBLEMA ========== -->
+  <div class="slide" id="s1">
+    <div class="big-f">F</div>
+    <div class="stagger">
+      <div class="tag">El problema real · Caso de manufactura</div>
+      <h1>¿Cuál método<br>produce menos<br>variación?</h1>
+      <p>Una fábrica de electrónicos ensambla resistencias. Tienen <span class="highlight">dos métodos de ensamble</span>. El gerente quiere saber cuál es <em>más consistente</em> — no solo cuál es más rápido o más barato.</p>
+      <div class="grid-2" style="margin-top:12px;">
+        <div class="card gold">
+          <h3>⚙️ Método A</h3>
+          <p style="margin:0;">Operadores veteranos con proceso tradicional. <em>n = 8 piezas</em> medidas.</p>
+        </div>
+        <div class="card green">
+          <h3>🤖 Método B</h3>
+          <p style="margin:0;">Proceso semi-automatizado nuevo. <em>n = 10 piezas</em> medidas.</p>
+        </div>
+      </div>
+      <div class="keypoint" style="margin-top:16px;">
+        🎯 La pregunta: ¿Las varianzas de ambos métodos son <em>estadísticamente iguales</em>, o uno es significativamente más consistente que el otro?
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SLIDE 2: ¿POR QUÉ NO BASTA COMPARAR MEDIAS? ========== -->
+  <div class="slide" id="s2">
+    <div class="stagger">
+      <div class="tag">Intuición · ¿Por qué necesitamos algo nuevo?</div>
+      <h2>La media engaña.<br>La varianza revela.</h2>
+      <p>Ambos métodos pueden tener la <span class="highlight">misma media</span> pero comportamientos completamente distintos:</p>
+      <div class="grid-2" style="margin: 16px 0;">
+        <div class="card gold">
+          <h3>Método A — σ² grande</h3>
+          <div style="display:flex; gap:4px; align-items:flex-end; height:60px; margin-top:8px;">
+            <div style="width:10px;height:20px;background:#f59e0b;opacity:0.5;border-radius:2px;"></div>
+            <div style="width:10px;height:50px;background:#f59e0b;border-radius:2px;"></div>
+            <div style="width:10px;height:35px;background:#f59e0b;opacity:0.7;border-radius:2px;"></div>
+            <div style="width:10px;height:60px;background:#f59e0b;border-radius:2px;"></div>
+            <div style="width:10px;height:40px;background:#f59e0b;opacity:0.8;border-radius:2px;"></div>
+            <div style="width:10px;height:25px;background:#f59e0b;opacity:0.6;border-radius:2px;"></div>
+            <div style="width:10px;height:55px;background:#f59e0b;border-radius:2px;"></div>
+            <div style="width:10px;height:15px;background:#f59e0b;opacity:0.4;border-radius:2px;"></div>
+          </div>
+          <p style="margin-top:8px;font-size:0.82rem;">Dispersión alta → piezas fuera de tolerancia</p>
+        </div>
+        <div class="card green">
+          <h3>Método B — σ² pequeña</h3>
+          <div style="display:flex; gap:4px; align-items:flex-end; height:60px; margin-top:8px;">
+            <div style="width:10px;height:42px;background:#10b981;opacity:0.7;border-radius:2px;"></div>
+            <div style="width:10px;height:46px;background:#10b981;border-radius:2px;"></div>
+            <div style="width:10px;height:44px;background:#10b981;opacity:0.9;border-radius:2px;"></div>
+            <div style="width:10px;height:48px;background:#10b981;border-radius:2px;"></div>
+            <div style="width:10px;height:45px;background:#10b981;border-radius:2px;"></div>
+            <div style="width:10px;height:43px;background:#10b981;opacity:0.85;border-radius:2px;"></div>
+            <div style="width:10px;height:47px;background:#10b981;border-radius:2px;"></div>
+            <div style="width:10px;height:44px;background:#10b981;opacity:0.9;border-radius:2px;"></div>
+          </div>
+          <p style="margin-top:8px;font-size:0.82rem;">Dispersión baja → proceso consistente</p>
+        </div>
+      </div>
+      <div class="connector">¿cómo comparamos varianzas formalmente?</div>
+      <p>Necesitamos una distribución que <span class="highlight">trabaje con cocientes de varianzas</span>. Esa distribución existe: se llama <strong style="color:var(--accent)">Distribución F</strong>.</p>
+    </div>
+  </div>
+
+  <!-- ========== SLIDE 3: ¿QUÉ ES LA DISTRIBUCIÓN F? ========== -->
+  <div class="slide" id="s3">
+    <div class="stagger">
+      <div class="tag">Concepto · Distribución F de Snedecor</div>
+      <h2>¿Qué es la<br>Distribución F?</h2>
+      <div class="grid-2">
+        <div>
+          <p>Creada por <span class="highlight">Ronald A. Fisher</span> (1920s). Relaciona dos varianzas de poblaciones normales <em>independientes</em>.</p>
+          <p>Se construye como el <span class="green">cociente de dos chi-cuadradas</span>, cada una dividida entre sus grados de libertad:</p>
+          <div class="formula-box">
+            <div class="label">DEFINICIÓN</div>
+            <div class="formula-big">
+              F = <span class="frac"><span class="num">χ²₁/ν₁</span><span>χ²₂/ν₂</span></span>
+            </div>
+            <p style="font-size:0.8rem;margin:8px 0 0;color:var(--muted);">ν₁ = grados libertad numerador · ν₂ = grados libertad denominador</p>
+          </div>
+        </div>
+        <div>
+          <h3>Propiedades clave</h3>
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <div class="step-body">
+                <h4>Siempre positiva</h4>
+                <p>F ≥ 0, porque es un cociente de varianzas</p>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-body">
+                <h4>Asimétrica derecha</h4>
+                <p>Sesgo positivo, especialmente con pocos g.l.</p>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">3</div>
+              <div class="step-body">
+                <h4>Dos parámetros</h4>
+                <p>ν₁ y ν₂ — grados de libertad del numerador y denominador</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SLIDE 4: LA FÓRMULA EN CONTEXTO ========== -->
+  <div class="slide" id="s4">
+    <div class="stagger">
+      <div class="tag">Fórmula · De la teoría a la práctica</div>
+      <h2>La fórmula que<br>compara varianzas</h2>
+      <p>Cuando tenemos <em>dos muestras independientes</em> de poblaciones normales, el <span class="highlight">estadístico F</span> es:</p>
+      <div class="formula-box" style="text-align:center;">
+        <div class="label">ESTADÍSTICO F</div>
+        <div class="formula-big">
+          F = <span class="frac"><span class="num">S₁²</span><span>S₂²</span></span>
+        </div>
+      </div>
+      <div class="grid-3" style="margin-top:8px;">
+        <div class="card">
+          <h3>S₁²</h3>
+          <p>Varianza muestral de la <span class="highlight">muestra 1</span> (la mayor, por convención)</p>
+        </div>
+        <div class="card">
+          <h3>S₂²</h3>
+          <p>Varianza muestral de la <span class="green">muestra 2</span> (la menor)</p>
+        </div>
+        <div class="card">
+          <h3>G. de libertad</h3>
+          <p>ν₁ = n₁ − 1<br>ν₂ = n₂ − 1</p>
+        </div>
+      </div>
+      <div class="keypoint" style="margin-top:16px;">
+        💡 <strong>Regla práctica:</strong> Coloca la varianza <em>mayor</em> en el numerador. Así F siempre es ≥ 1 y la prueba es de una sola cola (cola derecha).
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SLIDE 5: LOS DATOS DEL PROBLEMA ========== -->
+  <div class="slide" id="s5">
+    <div class="stagger">
+      <div class="tag">Datos · Regresamos al caso de la fábrica</div>
+      <h2>Los datos de<br>los dos métodos</h2>
+      <p>El control de calidad registró las siguientes mediciones de resistencia (en ohmios) para cada método:</p>
+      <div class="grid-2" style="margin-top:4px;">
+        <div>
+          <table>
+            <thead><tr><th colspan="2">⚙️ MÉTODO A (n₁ = 8)</th></tr></thead>
+            <tbody>
+              <tr><td>Observaciones</td><td class="td-bold">48, 52, 55, 47, 51, 53, 49, 50</td></tr>
+              <tr><td>Media (x̄₁)</td><td class="td-accent">50.625 Ω</td></tr>
+              <tr><td>Varianza (S₁²)</td><td class="td-accent">6.84 Ω²</td></tr>
+              <tr><td>G. de libertad</td><td class="td-bold">ν₁ = 7</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <table>
+            <thead><tr><th colspan="2">🤖 MÉTODO B (n₂ = 10)</th></tr></thead>
+            <tbody>
+              <tr><td>Observaciones</td><td class="td-bold">50, 49, 51, 50, 52, 48, 51, 50, 49, 51</td></tr>
+              <tr><td>Media (x̄₂)</td><td class="td-green">50.10 Ω</td></tr>
+              <tr><td>Varianza (S₂²)</td><td class="td-green">1.21 Ω²</td></tr>
+              <tr><td>G. de libertad</td><td class="td-bold">ν₂ = 9</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="connector" style="margin:16px 0;">planteamos la hipótesis</div>
+      <div class="grid-2">
+        <div class="card gold">
+          <h3>H₀ (Hipótesis Nula)</h3>
+          <p style="font-family:'IBM Plex Mono',monospace;font-size:1rem;margin:0;">σ₁² = σ₂²</p>
+          <p style="font-size:0.82rem;margin-top:4px;">Las varianzas son iguales</p>
+        </div>
+        <div class="card red">
+          <h3>H₁ (Hipótesis Alterna)</h3>
+          <p style="font-family:'IBM Plex Mono',monospace;font-size:1rem;margin:0;">σ₁² ≠ σ₂²</p>
+          <p style="font-size:0.82rem;margin-top:4px;">Las varianzas son diferentes</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SLIDE 6: SOLUCIÓN PASO A PASO ========== -->
+  <div class="slide" id="s6">
+    <div class="stagger">
+      <div class="tag">Solución · Paso a paso</div>
+      <h2>Calculando el<br>estadístico F</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <h4>Nivel de significancia</h4>
+            <p>Usamos <span class="highlight">α = 0.05</span>. Como es prueba bilateral (H₁: σ₁² ≠ σ₂²), dividimos: <span class="highlight">α/2 = 0.025</span> en cada cola.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <h4>Identificar quién va al numerador</h4>
+            <p>S₁² = 6.84 > S₂² = 1.21 → <span class="highlight">Método A va arriba</span>. Grados de libertad: ν₁ = 7, ν₂ = 9</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <h4>Calcular F observada</h4>
+            <p style="font-family:'IBM Plex Mono',monospace; font-size:1.05rem;">
+              F = S₁²/S₂² = <span class="highlight">6.84 / 1.21</span> = <strong style="color:var(--accent);font-size:1.2rem;">5.65</strong>
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <h4>Valor crítico de la tabla F</h4>
+            <p>Para α/2 = 0.025, ν₁ = 7, ν₂ = 9 → <span class="green">F<sub>crit</sub> = 4.20</span> (tabla F de Snedecor)</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">5</div>
+          <div class="step-body">
+            <h4>Regla de decisión</h4>
+            <p>Si F<sub>obs</sub> > F<sub>crit</sub> → <span class="red-text">Rechazar H₀</span>. Si F<sub>obs</sub> ≤ F<sub>crit</sub> → No rechazar H₀.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SLIDE 7: VEREDICTO ========== -->
+  <div class="slide" id="s7">
+    <div class="stagger">
+      <div class="tag">Conclusión · ¿Qué dice la distribución F?</div>
+      <h2>El veredicto<br>estadístico</h2>
+      <div class="comparison">
+        <div class="cmp-box card gold">
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:2rem;font-weight:700;color:var(--accent);">5.65</div>
+          <div style="font-size:0.82rem;color:var(--muted);margin-top:6px;">F observada</div>
+        </div>
+        <div class="cmp-vs">&gt;</div>
+        <div class="cmp-box card green">
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:2rem;font-weight:700;color:var(--accent2);">4.20</div>
+          <div style="font-size:0.82rem;color:var(--muted);margin-top:6px;">F crítica (α/2=0.025, ν₁=7, ν₂=9)</div>
+        </div>
+      </div>
+      <div class="verdict reject">
+        <div class="verdict-icon">❌</div>
+        <div>
+          <strong style="color:var(--red);">RECHAZAMOS H₀</strong><br>
+          <span style="font-size:0.88rem;color:var(--muted);">5.65 > 4.20 → La diferencia entre varianzas es estadísticamente significativa al 5%</span>
+        </div>
+      </div>
+      <div class="keypoint" style="margin-top:20px;">
+        📊 <strong>Conclusión gerencial:</strong> El Método B (automatizado) tiene una varianza significativamente <em>menor</em> que el Método A. En términos de <em>consistencia y control de calidad</em>, el Método B es estadísticamente superior.
+      </div>
+      <div style="margin-top:12px;">
+        <span class="badge">α = 0.05</span>
+        <span class="badge">ν₁ = 7</span>
+        <span class="badge">ν₂ = 9</span>
+        <span class="badge">Prueba bilateral</span>
+        <span class="badge">Montgomery (2011)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SLIDE 8: EJERCICIO PROPUESTO ========== -->
+  <div class="slide" id="s8">
+    <div class="stagger">
+      <div class="tag">Ejercicio · Ahora tú lo resuelves</div>
+      <h2>Tu turno:<br>Control de calidad<br>en embotelladora</h2>
+      <p>Una empresa embotelladora compara la variación en el llenado (ml) de dos líneas de producción:</p>
+      <div class="grid-2">
+        <div class="card gold">
+          <h3>🏭 Línea 1</h3>
+          <p style="font-family:'IBM Plex Mono',monospace;font-size:0.9rem;">n₁ = 12 botellas<br>S₁² = 18.5 ml²</p>
+        </div>
+        <div class="card blue">
+          <h3>🏭 Línea 2</h3>
+          <p style="font-family:'IBM Plex Mono',monospace;font-size:0.9rem;">n₂ = 15 botellas<br>S₂² = 9.2 ml²</p>
+        </div>
+      </div>
+      <div class="connector" style="margin:16px 0;">¿son diferentes las varianzas?</div>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">?</div>
+          <div class="step-body">
+            <h4>Prueba H₀: σ₁² = σ₂² vs H₁: σ₁² ≠ σ₂²</h4>
+            <p>Usa α = 0.05. Identifica quién va al numerador, calcula F, busca F crítica y decide.</p>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px;border-color:rgba(99,102,241,0.4);">
+        <h3 style="color:var(--accent3);">🔑 Pista de respuesta</h3>
+        <p class="small">F = 18.5/9.2 = <strong style="color:var(--accent)">2.01</strong> · ν₁ = 11, ν₂ = 14 · F<sub>crit</sub>(0.025,11,14) ≈ 3.09<br>
+        Como 2.01 &lt; 3.09 → <span class="green">No se rechaza H₀</span>. Las varianzas no difieren significativamente.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SLIDE 9: RESUMEN VISUAL ========== -->
+  <div class="slide" id="s9">
+    <div class="stagger">
+      <div class="tag">Mapa mental · Todo en un vistazo</div>
+      <h2>La Distribución F<br>en síntesis</h2>
+      <div class="grid-2">
+        <div>
+          <div class="card gold" style="margin-bottom:14px;">
+            <h3>¿Cuándo usarla?</h3>
+            <p class="small">Comparar <strong>varianzas</strong> de 2 poblaciones normales independientes. También base del ANOVA.</p>
+          </div>
+          <div class="card green" style="margin-bottom:14px;">
+            <h3>Fórmula central</h3>
+            <p style="font-family:'IBM Plex Mono',monospace;">F = S₁² / S₂²<br><span style="font-size:0.78rem;color:var(--muted);">(mayor arriba, menor abajo)</span></p>
+          </div>
+          <div class="card blue">
+            <h3>G. de libertad</h3>
+            <p style="font-family:'IBM Plex Mono',monospace;font-size:0.88rem;">ν₁ = n₁ − 1<br>ν₂ = n₂ − 1</p>
+          </div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:14px;">
+            <h3>Regla de decisión</h3>
+            <div class="step" style="margin-bottom:8px;padding:10px 14px;">
+              <div class="step-num" style="background:var(--red);min-width:28px;height:28px;font-size:0.8rem;">✗</div>
+              <div class="step-body"><h4 style="font-size:0.85rem;">F<sub>obs</sub> > F<sub>crit</sub></h4><p class="small">Rechazar H₀ → varianzas diferentes</p></div>
+            </div>
+            <div class="step" style="padding:10px 14px;">
+              <div class="step-num" style="background:var(--accent2);min-width:28px;height:28px;font-size:0.8rem;">✓</div>
+              <div class="step-body"><h4 style="font-size:0.85rem;">F<sub>obs</sub> ≤ F<sub>crit</sub></h4><p class="small">No rechazar H₀ → varianzas iguales</p></div>
+            </div>
+          </div>
+          <div class="card red">
+            <h3>Supuestos</h3>
+            <p class="small">1. Poblaciones normales<br>2. Muestras independientes<br>3. Variables continuas</p>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px; text-align:center;">
+        <span class="badge">Devore (2012)</span>
+        <span class="badge">Montgomery (2011)</span>
+        <span class="badge">Walpole (2012)</span>
+        <span class="badge">Gutiérrez (2009)</span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /stage -->
+
+<!-- NAVIGATION -->
+<div id="nav">
+  <button class="nav-btn" id="btn-prev" onclick="navigate(-1)" disabled>← Anterior</button>
+  <span id="slide-counter">01 / 09</span>
+  <button class="nav-btn" id="btn-next" onclick="navigate(1)">Siguiente →</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total  = slides.length;
+  let current  = 0;
+  let animating = false;
+
+  const BRANCH_SLIDES = new Set([4, 5]); // slides that use branch animation (0-indexed)
+
+  function showSlide(idx, dir) {
+    if (animating) return;
+    animating = true;
+
+    const prev = slides[current];
+    const next = slides[idx];
+
+    // Leave animation
+    prev.classList.add('leave');
+    setTimeout(() => {
+      prev.classList.remove('active', 'leave', 'enter', 'branch');
+
+      next.classList.add('active');
+      // Pick animation type
+      if (BRANCH_SLIDES.has(idx)) {
+        next.classList.add('branch');
+      } else {
+        next.classList.add('enter');
+      }
+
+      current = idx;
+      updateUI();
+
+      setTimeout(() => {
+        animating = false;
+      }, 700);
+    }, 380);
+  }
+
+  function navigate(dir) {
+    const target = current + dir;
+    if (target < 0 || target >= total) return;
+    showSlide(target, dir);
+  }
+
+  function updateUI() {
+    document.getElementById('btn-prev').disabled = current === 0;
+    document.getElementById('btn-next').disabled = current === total - 1;
+    document.getElementById('slide-counter').textContent =
+      String(current + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
+    document.getElementById('progress').style.width =
+      ((current + 1) / total * 100) + '%';
+
+    // Update label
+    const labels = [
+      'El Problema Real',
+      'Intuición',
+      '¿Qué es F?',
+      'La Fórmula',
+      'Los Datos',
+      'Solución Paso a Paso',
+      'Veredicto',
+      'Ejercicio',
+      'Síntesis'
+    ];
+    document.getElementById('slide-label').textContent = labels[current] || 'Distribución F';
+  }
+
+  // Keyboard navigation
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') navigate(1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')                   navigate(-1);
+  });
+
+  // Init
+  slides[0].classList.add('active', 'enter');
+  updateUI();
+</script>
+</body>
+</html>
